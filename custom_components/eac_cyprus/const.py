@@ -13,6 +13,7 @@ CONF_BILLING_DAY = "billing_day"
 CONF_BILLING_MONTHS = "billing_months"  # "odd" or "even": months in which a billing period starts
 CONF_TARIFF = "tariff"
 CONF_FIXED_FEES = "fixed_fees"
+CONF_VAT = "vat_percent"
 CONF_SCAN_HOURS = "scan_hours"
 CONF_STALE_DAYS = "stale_days"
 CONF_CREDIT_DATE = "credit_anchor_date"  # start date of a bill whose carried-in credit is known
@@ -32,10 +33,13 @@ DEFAULT_TARIFF = "01"
 # Meter data management (0.94) + electricity supply (8.00) per bimonthly bill, excl. VAT
 DEFAULT_FIXED_FEES = 8.94
 
-VAT = 0.05
-UPDATE_INTERVAL = timedelta(hours=6)
+DEFAULT_VAT = 5.0  # percent
 HISTORY_DAYS = 400  # downloaded on the first run
-REFRESH_DAYS = 150  # downloaded on every later run (covers current + 2 previous bills)
+REFRESH_DAYS = 150  # downloaded after a restart and once a week, to pick up late corrections
+RECENT_DAYS = 14  # downloaded on every other run
+REFRESH_INTERVAL = timedelta(days=7)
+RATES_INTERVAL = timedelta(hours=12)  # prices change about once a month
+TOKEN_REUSE = timedelta(hours=12)  # the portal's tokens last 24 hours
 
 # Fallback prices (tariff 01, €/kWh excl. VAT) if the rates API is unreachable
 FALLBACK_RATES = {

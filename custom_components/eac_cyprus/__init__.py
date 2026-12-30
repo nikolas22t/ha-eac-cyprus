@@ -10,6 +10,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError, Unauthorized
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
@@ -33,18 +34,44 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     def _entries() -> list[EacConfigEntry]:
         return [e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED]
 
+    async def _require_admin(call: ServiceCall) -> None:
+        """Both actions make the portal do real work: only admins (and automations) may start them."""
+        if call.context.user_id:
+            user = await hass.auth.async_get_user(call.context.user_id)
+            if user is None or not user.is_admin:
+                raise Unauthorized(context=call.context)
+
     async def import_full_history(call: ServiceCall) -> ServiceResponse:
-        result = {}
+        await _require_admin(call)
+        result: dict[str, dict] = {}
         for entry in _entries():
-            result[entry.runtime_data.sp_id] = await entry.runtime_data.async_import_full_history()
-        msg = "\n".join(f"- **{sp}**: {r.get('hours', 0)} hours from {r.get('from', '–')}" for sp, r in result.items())
+            coordinator = entry.runtime_data
+            try:
+                result[coordinator.sp_id] = await coordinator.async_import_full_history()
+            except (HomeAssistantError, TimeoutError) as err:  # carry on with the other supplies
+                if isinstance(err, ConfigEntryAuthFailed):
+                    entry.async_start_reauth(hass)
+                result[coordinator.sp_id] = {"hours": 0, "error": str(err) or type(err).__name__}
+        if not result:
+            raise HomeAssistantError("No EAC supply is loaded")
+        if all("error" in r for r in result.values()):
+            errors = "; ".join(f"{sp}: {r['error']}" for sp, r in result.items())
+            raise HomeAssistantError(f"Full history not imported: {errors}")
+
+        def _line(r: dict) -> str:
+            if "error" in r:
+                return f"failed: {r['error']}"
+            return f"{r['hours']} hours from {r['from']}" if r["hours"] else "no readings found"
+
+        msg = "\n".join(f"- **{sp}**: {_line(r)}" for sp, r in result.items())
         await hass.services.async_call(
             "persistent_notification", "create",
-            {"title": "EAC Cyprus", "message": f"Full history imported:\n{msg}", "notification_id": "eac_cyprus_history"},
+            {"title": "EAC Cyprus", "message": f"Full history import:\n{msg}", "notification_id": "eac_cyprus_history"},
         )
         return result
 
     async def refresh(call: ServiceCall) -> None:
+        await _require_admin(call)
         for entry in _entries():
             await entry.runtime_data.async_request_refresh()
 

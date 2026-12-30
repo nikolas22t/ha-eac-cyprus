@@ -10,7 +10,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
@@ -31,12 +31,14 @@ from .const import (
     CONF_STALE_DAYS,
     CONF_SERVICE_POINT,
     CONF_TARIFF,
+    CONF_VAT,
     DEFAULT_BILLING_DAY,
     DEFAULT_BILLING_MONTHS,
     DEFAULT_FIXED_FEES,
     DEFAULT_SCAN_HOURS,
     DEFAULT_STALE_DAYS,
     DEFAULT_TARIFF,
+    DEFAULT_VAT,
     DOMAIN,
 )
 
@@ -58,6 +60,9 @@ def billing_schema(defaults: Mapping[str, Any]) -> vol.Schema:
             ),
             vol.Required(CONF_FIXED_FEES, default=defaults.get(CONF_FIXED_FEES, DEFAULT_FIXED_FEES)): NumberSelector(
                 NumberSelectorConfig(min=0, max=100, step=0.01, mode=NumberSelectorMode.BOX, unit_of_measurement="€")
+            ),
+            vol.Required(CONF_VAT, default=defaults.get(CONF_VAT, DEFAULT_VAT)): NumberSelector(
+                NumberSelectorConfig(min=0, max=30, step=0.1, mode=NumberSelectorMode.BOX, unit_of_measurement="%")
             ),
         }
     )
@@ -81,9 +86,14 @@ def options_schema(o: Mapping[str, Any]) -> vol.Schema:
 
 
 async def _login(hass, email: str, password: str) -> list[ServicePoint]:
-    client = EacClient(async_get_clientsession(hass), email, password)
-    await client.login()
-    return await client.service_points()
+    # own session, so portal cookies are never shared between accounts
+    session = async_create_clientsession(hass, auto_cleanup=False)
+    try:
+        client = EacClient(session, email, password)
+        await client.login()
+        return await client.service_points()
+    finally:
+        session.detach()
 
 
 class EacConfigFlow(ConfigFlow, domain=DOMAIN):

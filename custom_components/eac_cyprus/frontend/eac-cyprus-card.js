@@ -9,7 +9,7 @@ const VERSION = "0.2.0";
 
 const T = {
   en: {
-    title: "Electricity (EAC)", so_far: "Bill so far", projected: "Projected bill", period: "Billing period",
+    title: "Electricity (EAC)", so_far: "Bill so far", projected: "Projected bill",
     day: "Day", of: "of", import: "Imported", export: "Exported", billable: "Billable",
     credit_in: "Credit carried in", credit_out: "Credit to next bill", last_day: "Last day",
     daily: "Daily energy", monthly: "Monthly energy", profile: "Average day (last 30 days)",
@@ -17,11 +17,11 @@ const T = {
     stale: "EAC data is late", price: "Import price", credit: "Export credit",
     breakdown: "Bill breakdown", energy: "Energy", fuel: "Fuel adjustment", network: "Network",
     pso: "PSO", fixed: "Fixed fees", vat: "VAT", res: "RES fund", loading: "Waiting for EAC data…",
-    net: "Net", last_bill: "Last bill", no_entity: "No EAC Cyprus overview sensor found.",
-    vs_last: "vs last bill", fallback: "fallback prices",
+    no_entity: "No EAC Cyprus overview sensor found.",
+    fallback: "fallback prices",
   },
   el: {
-    title: "Ρεύμα (ΑΗΚ)", so_far: "Λογαριασμός μέχρι τώρα", projected: "Εκτίμηση λογαριασμού", period: "Περίοδος χρέωσης",
+    title: "Ρεύμα (ΑΗΚ)", so_far: "Λογαριασμός μέχρι τώρα", projected: "Εκτίμηση λογαριασμού",
     day: "Ημέρα", of: "από", import: "Εισαγωγή", export: "Εξαγωγή", billable: "Χρεώσιμες",
     credit_in: "Πιστωτικές μονάδες", credit_out: "Μονάδες για επόμενο", last_day: "Τελευταία ημέρα",
     daily: "Ημερήσια ενέργεια", monthly: "Μηνιαία ενέργεια", profile: "Μέση ημέρα (30 ημέρες)",
@@ -29,8 +29,8 @@ const T = {
     stale: "Καθυστέρηση δεδομένων ΑΗΚ", price: "Τιμή εισαγωγής", credit: "Πίστωση εξαγωγής",
     breakdown: "Ανάλυση λογαριασμού", energy: "Ενέργεια", fuel: "Αναπροσαρμογή καυσίμων", network: "Δίκτυο",
     pso: "ΥΚΩ", fixed: "Πάγια", vat: "ΦΠΑ", res: "Ταμείο ΑΠΕ", loading: "Τα στοιχεία φορτώνουν…",
-    net: "Καθαρό", last_bill: "Τελευταίος λογαριασμός", no_entity: "Δεν βρέθηκε αισθητήρας επισκόπησης ΑΗΚ.",
-    vs_last: "έναντι προηγούμενου", fallback: "εφεδρικές τιμές",
+    no_entity: "Δεν βρέθηκε αισθητήρας επισκόπησης ΑΗΚ.",
+    fallback: "εφεδρικές τιμές",
   },
 };
 const C_IMP = "var(--energy-grid-consumption-color, #488fc2)";
@@ -68,7 +68,7 @@ function bars(rows, opts = {}) {
       g += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle" class="lbl">${esc(opts.fmt ? opts.fmt(r[0]) : r[0])}</text>`;
   });
   const top = maxA;
-  g += `<text x="0" y="12" class="lbl">${top.toFixed(top < 10 ? 1 : 0)}</text>`;
+  g += `<text x="0" y="${mid - maxA / scale + 4}" class="lbl">${top.toFixed(top < 10 ? 1 : 0)}</text>`;
   g += `<line x1="30" x2="${W}" y1="${mid}" y2="${mid}" class="axis"/>`;
   if (opts.avg != null) {
     const y = mid - opts.avg / scale;
@@ -81,6 +81,8 @@ class EacCyprusCard extends HTMLElement {
   setConfig(config) {
     this._config = { view: "full", days: 30, months: 13, ...config };
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    this._key = undefined; // redraw even if the sensor has not changed
+    if (this._hass) this.hass = this._hass;
   }
   static getStubConfig(hass) {
     return { entity: findOverview(hass) || "", view: "full" };
@@ -92,12 +94,12 @@ class EacCyprusCard extends HTMLElement {
     return { columns: 12, min_columns: 6 };
   }
   set hass(hass) {
+    this._hass = hass;
     const id = this._config.entity || findOverview(hass);
     const st = id && hass.states[id];
     const key = st ? st.last_updated + (hass.language || "") : "none";
     if (key === this._key) return;
     this._key = key;
-    this._hass = hass;
     this._render(st);
   }
 

@@ -169,7 +169,8 @@ class EacOverviewSensor(CoordinatorEntity[EacCoordinator], SensorEntity):
     _attr_native_unit_of_measurement = EUR
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_suggested_display_precision = 2
-    _unrecorded_attributes = frozenset({"daily", "monthly", "periods", "profile", "bill", "rates", "last_bill"})
+    _unrecorded_attributes = frozenset({"daily", "monthly", "periods", "profile", "bill", "rates", "last_bill",
+                                       "service_point"})
 
     def __init__(self, coordinator: EacCoordinator) -> None:
         super().__init__(coordinator)
@@ -186,7 +187,6 @@ class EacOverviewSensor(CoordinatorEntity[EacCoordinator], SensorEntity):
         return {
             "eac_cyprus_card": 1,
             "service_point": self.coordinator.sp_id,
-            "address": self.coordinator.config_entry.data.get("address"),
             "period_start": d.period_start.date().isoformat(),
             "period_end": (d.period_end.date()).isoformat(),
             "days_in_period": d.days_in_period,

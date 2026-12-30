@@ -1,6 +1,9 @@
 {
   "domain": "eac_cyprus",
   "name": "EAC Cyprus (Electricity Authority of Cyprus)",
+  "categories": [
+    "energy.meters_monitoring"
+  ],
   "codeowners": [
     "@nikolas22t"
   ],
@@ -15,7 +18,7 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/nikolas22t/ha-eac-cyprus/issues",
   "requirements": [
-    "openpyxl>=3.1.2"
+    "openpyxl==3.1.5"
   ],
   "version": "0.2.0"
 }
